@@ -1,0 +1,34 @@
+name: Build Avion tweak
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install make ldid
+      - run: echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@v5
+        with:
+          repository: theos/theos
+          ref: 67db2ab8d950910161730de77c322658ea3e6b44
+          path: theos
+          submodules: recursive
+      - name: Install SDK
+        run: |
+          git clone --quiet -n --depth=1 --filter=tree:0 https://github.com/theos/sdks/
+          cd sdks
+          git sparse-checkout set --no-cone iPhoneOS16.5.sdk
+          git checkout
+          mv *.sdk "$GITHUB_WORKSPACE/theos/sdks/"
+      - name: Build tweak
+        run: make clean package SIDELOADING=1
+        env:
+          THEOS: ${{ github.workspace }}/theos
+      - uses: actions/upload-artifact@v4
+        with:
+          name: avion-tweak
+          path: packages/*.deb
+          if-no-files-found: error
